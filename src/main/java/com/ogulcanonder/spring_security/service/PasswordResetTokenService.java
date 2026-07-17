@@ -3,7 +3,6 @@ package com.ogulcanonder.spring_security.service;
 import com.ogulcanonder.spring_security.dto.request.DtoResetPasswordRequest;
 import com.ogulcanonder.spring_security.entity.PasswordResetToken;
 import com.ogulcanonder.spring_security.repository.PasswordResetTokenRepository;
-import com.ogulcanonder.spring_security.repository.RefreshTokenRepository;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
@@ -19,18 +18,19 @@ public class PasswordResetTokenService {
     private final UserService userService;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final JavaMailSender javaMailSender;
-    private final RefreshTokenRepository refreshTokenRepository;
+    private final JwtService jwtService;
 
     public PasswordResetTokenService(UserService userService, PasswordResetTokenRepository passwordResetTokenRepository,
-                                     JavaMailSender javaMailSender, RefreshTokenRepository refreshTokenRepository) {
+                                     JavaMailSender javaMailSender, JwtService jwtService) {
         this.userService = userService;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.javaMailSender = javaMailSender;
-        this.refreshTokenRepository = refreshTokenRepository;
+        this.jwtService = jwtService;
     }
 
     private static final SecureRandom secureRandom = new SecureRandom();
     private static final Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+    private static final String PASSWORD_RESET_URL = "http://localhost:8080/api/v1/users/reset-password?token=";
 
     public String makeResetToken() {
         byte[] randomBytes = new byte[32];
@@ -54,7 +54,7 @@ public class PasswordResetTokenService {
     }
 
     private void sendEmail(String email, String token) {
-        String resetUrl = "http://localhost:8080/api/v1/users/reset-password?token=" + token;
+        String resetUrl = PASSWORD_RESET_URL + token;
         String body = "Click the link below to reset your password.\n" + resetUrl;
         SimpleMailMessage mailMessage = new SimpleMailMessage();
         mailMessage.setTo(email);
@@ -69,8 +69,8 @@ public class PasswordResetTokenService {
         if (token.isExpired()) {
             throw new RuntimeException("Token expired");
         }
-        userService.updatePassword(token.getUser(), dtoResetPasswordRequest.newPassword());
+        userService.resetPassword(token.getUser(), dtoResetPasswordRequest.newPassword());
         passwordResetTokenRepository.delete(token);
-        refreshTokenRepository.deleteRefreshTokenByEmail(token.getUser().getEmail());
+        jwtService.revokeRefreshTokenByEmail(token.getUser().getEmail());
     }
 }
