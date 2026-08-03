@@ -2,7 +2,9 @@ package com.ogulcanonder.spring_security.service;
 
 import com.ogulcanonder.spring_security.dto.request.DtoUpdatePasswordRequest;
 import com.ogulcanonder.spring_security.entity.User;
+import com.ogulcanonder.spring_security.event.PasswordChangeEvent;
 import com.ogulcanonder.spring_security.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,12 +18,13 @@ import java.util.Optional;
 public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       ApplicationEventPublisher applicationEventPublisher) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     public Optional<User> findByEmail(String email) {
@@ -53,7 +56,7 @@ public class UserService {
         }
         user.setPassword(passwordEncoder.encode(dtoUpdatePasswordRequest.newPassword()));
         userRepository.updatePasswordByEmail(user.getEmail(), user.getPassword());
-        jwtService.revokeRefreshTokenByEmail(user.getEmail());
+        applicationEventPublisher.publishEvent(new PasswordChangeEvent(email));
     }
 
     private boolean updatePasswordMatch(String newPassword, String confirmNewPassword) {

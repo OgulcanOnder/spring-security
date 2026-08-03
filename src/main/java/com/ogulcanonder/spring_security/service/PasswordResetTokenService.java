@@ -2,7 +2,9 @@ package com.ogulcanonder.spring_security.service;
 
 import com.ogulcanonder.spring_security.dto.request.DtoResetPasswordRequest;
 import com.ogulcanonder.spring_security.entity.PasswordResetToken;
+import com.ogulcanonder.spring_security.event.PasswordChangeEvent;
 import com.ogulcanonder.spring_security.repository.PasswordResetTokenRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
@@ -18,14 +20,15 @@ public class PasswordResetTokenService {
     private final UserService userService;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final JavaMailSender javaMailSender;
-    private final JwtService jwtService;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     public PasswordResetTokenService(UserService userService, PasswordResetTokenRepository passwordResetTokenRepository,
-                                     JavaMailSender javaMailSender, JwtService jwtService) {
+                                     JavaMailSender javaMailSender,
+                                     ApplicationEventPublisher applicationEventPublisher) {
         this.userService = userService;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.javaMailSender = javaMailSender;
-        this.jwtService = jwtService;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     private static final SecureRandom secureRandom = new SecureRandom();
@@ -71,6 +74,6 @@ public class PasswordResetTokenService {
         }
         userService.resetPassword(token.getUser(), dtoResetPasswordRequest.newPassword());
         passwordResetTokenRepository.delete(token);
-        jwtService.revokeRefreshTokenByEmail(token.getUser().getEmail());
+        applicationEventPublisher.publishEvent(new PasswordChangeEvent(token.getUser().getEmail()));
     }
 }
