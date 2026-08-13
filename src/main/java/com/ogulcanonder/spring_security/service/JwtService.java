@@ -29,27 +29,25 @@ public class JwtService {
     private static final long ACCESS_TOKEN_EXPIRATION_TIME = 900000L;
     private static final long REFRESH_TOKEN_EXPIRATION_TIME = 604800000L;
 
-    private final UserDetailsServiceImpl userDetailsService;
     private final RefreshTokenRepository refreshTokenRepository;
 
-    public JwtService(UserDetailsServiceImpl userDetailsService, RefreshTokenRepository refreshTokenRepository) {
-        this.userDetailsService = userDetailsService;
+    public JwtService(RefreshTokenRepository refreshTokenRepository) {
         this.refreshTokenRepository = refreshTokenRepository;
     }
 
-    public String generateAccessToken(String email) {
+    public String generateAccessToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
-        claims.put("email", email);
-        claims.put("roles", userDetailsService.loadUserByUsername(email).getAuthorities());
-        return createToken(claims, email, ACCESS_TOKEN_EXPIRATION_TIME);
+        claims.put("email", userDetails.getUsername());
+        claims.put("roles", userDetails.getAuthorities());
+        return createToken(claims, userDetails.getUsername(), ACCESS_TOKEN_EXPIRATION_TIME);
     }
 
-    public String generateRefreshToken(String email) {
+    public String generateRefreshToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
-        claims.put("email", email);
-        claims.put("roles", userDetailsService.loadUserByUsername(email).getAuthorities());
-        String refreshToken = createToken(claims, email, REFRESH_TOKEN_EXPIRATION_TIME);
-        saveRefreshToken(email, refreshToken, REFRESH_TOKEN_EXPIRATION_TIME);
+        claims.put("email", userDetails.getUsername());
+        claims.put("roles", userDetails.getAuthorities());
+        String refreshToken = createToken(claims, userDetails.getUsername(), REFRESH_TOKEN_EXPIRATION_TIME);
+        saveRefreshToken(userDetails.getUsername(), refreshToken, REFRESH_TOKEN_EXPIRATION_TIME);
         return refreshToken;
     }
 
@@ -90,6 +88,11 @@ public class JwtService {
         if (deletedRow == 0) {
             throw new BadCredentialsException("Invalid refresh token");
         }
+    }
+
+    @Transactional
+    public void revokeRefreshTokenByEmail(String email) {
+        refreshTokenRepository.deleteRefreshTokenByEmail(email);
     }
 
     private SecretKey getSecretKey() {

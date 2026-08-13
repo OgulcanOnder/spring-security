@@ -1,16 +1,16 @@
 package com.ogulcanonder.spring_security.controller;
 
-import com.ogulcanonder.spring_security.dto.request.DtoForgotPasswordRequest;
-import com.ogulcanonder.spring_security.dto.request.DtoLoginRequest;
-import com.ogulcanonder.spring_security.dto.request.DtoRegisterUserRequest;
-import com.ogulcanonder.spring_security.dto.request.DtoResetPasswordRequest;
+import com.ogulcanonder.spring_security.dto.request.*;
 import com.ogulcanonder.spring_security.dto.response.DtoAuthLoginResponse;
 import com.ogulcanonder.spring_security.dto.response.DtoUserResponse;
 import com.ogulcanonder.spring_security.service.AuthenticationService;
 import com.ogulcanonder.spring_security.service.PasswordResetTokenService;
+import com.ogulcanonder.spring_security.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -19,10 +19,12 @@ public class UserController {
 
     private final AuthenticationService authenticationService;
     private final PasswordResetTokenService passwordResetTokenService;
+    private final UserService userService;
 
-    public UserController(AuthenticationService authenticationService, PasswordResetTokenService passwordResetTokenService) {
+    public UserController(AuthenticationService authenticationService, PasswordResetTokenService passwordResetTokenService, UserService userService) {
         this.authenticationService = authenticationService;
         this.passwordResetTokenService = passwordResetTokenService;
+        this.userService = userService;
     }
 
     @PostMapping("/register")
@@ -31,7 +33,7 @@ public class UserController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<DtoAuthLoginResponse> login(@RequestBody DtoLoginRequest request) {
+    public ResponseEntity<DtoAuthLoginResponse> login(@Valid @RequestBody DtoLoginRequest request) {
         return ResponseEntity.status(HttpStatus.OK).body(authenticationService.login(request));
     }
 
@@ -46,15 +48,22 @@ public class UserController {
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<String> forgotPassword(@RequestBody DtoForgotPasswordRequest request) {
+    public ResponseEntity<String> forgotPassword(@Valid @RequestBody DtoForgotPasswordRequest request) {
         passwordResetTokenService.processRequest(request.email());
         return ResponseEntity.ok("If the email is registered,you will get a reset link");
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<String>resetPassword(@RequestBody DtoResetPasswordRequest request) {
+    public ResponseEntity<String> resetPassword(@Valid @RequestBody DtoResetPasswordRequest request) {
         passwordResetTokenService.resetPassword(request);
         return ResponseEntity.status(HttpStatus.OK).body("Reset Password Successful");
+    }
+
+    @PutMapping("/update-password")
+    public ResponseEntity<Void> updatePassword(@AuthenticationPrincipal UserDetails userDetails,
+                                               @Valid @RequestBody DtoUpdatePasswordRequest request) {
+        userService.updatePassword(userDetails.getUsername(), request);
+        return ResponseEntity.status(HttpStatus.OK).build();
     }
 
     @GetMapping("/admin")
